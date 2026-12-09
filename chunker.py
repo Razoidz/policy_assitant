@@ -99,16 +99,22 @@ def split_sections(text: str) -> list[tuple[str, str]]:
 def build_chunks(documents: list[dict], target_size: int = 1000, overlap: int = 150) -> list[dict]:
     chunks = []
     for doc_idx, doc in enumerate(documents):
-        pieces = [
-            f"{heading}\n\n{piece}" if heading else piece
-            for heading, body in split_sections(doc["content"])
-            for piece in chunk_text_fast(body, target_size=target_size, overlap=overlap)
-        ]
-        for chunk_idx, chunk_text in enumerate(pieces):
+        pieces = []
+        for heading, body in split_sections(doc["content"]):
+            # "Business Travel Policy > 4. Accommodation" -> section "4"
+            match = re.match(r"(\d+)\.", heading.split(" > ")[-1])
+            section = match.group(1) if match else ""
+            for piece in chunk_text_fast(body, target_size=target_size, overlap=overlap):
+                text = f"{heading}\n\n{piece}" if heading else piece
+                pieces.append((section, text))
+
+        for chunk_idx, (section, chunk_text) in enumerate(pieces):
             chunks.append({
                 "chunk_id": f"{doc_idx}_{chunk_idx}",
                 "source": doc["source"],
                 "filename": doc["filename"],
+                "doc_id": doc["filename"].removesuffix(".md"),
+                "section": section,
                 "text": chunk_text,
             })
     return chunks

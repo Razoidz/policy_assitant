@@ -31,7 +31,15 @@ if __name__ == "__main__":
         ids=[c["chunk_id"] for c in chunks],
         embeddings=vectors.tolist(),
         documents=[c["text"] for c in chunks],
-        metadatas=[{"filename": c["filename"], "chunk_id": c["chunk_id"]} for c in chunks],
+        metadatas=[
+            {
+                "filename": c["filename"],
+                "chunk_id": c["chunk_id"],
+                "doc_id": c["doc_id"],    # e.g. 04_business_travel_policy
+                "section": c["section"],  # e.g. "4" ("" if the chunk has no numbered heading)
+            }
+            for c in chunks
+        ],
     )
 
     print(f"Stored {collection.count()} chunks in Chroma")

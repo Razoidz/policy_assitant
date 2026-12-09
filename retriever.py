@@ -3,18 +3,20 @@ from sentence_transformers import SentenceTransformer
 
 from embedder import MODEL_NAME
 
-MIN_SCORE = 0.55  # trial value, tune with your own questions
+MIN_SCORE = 0.5  # trial value, tune with your own questions
 
 # bge models work well when short questions get this instruction (chunks don't)
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 
 
 def load_index() -> chromadb.Collection:
-    return chromadb.PersistentClient(path="chroma_db").get_collection("policies")
-
+    try:
+        return chromadb.PersistentClient(path="chroma_db").get_collection("policies")
+    except Exception:
+        raise SystemExit("Index not found. Run `python embedder.py` first.")
 
 def retrieve(question: str, model: SentenceTransformer,
-             collection: chromadb.Collection, top_k: int = 5) -> list[dict]:
+             collection: chromadb.Collection, top_k: int = 8) -> list[dict]:
     query = model.encode(QUERY_PREFIX + question, normalize_embeddings=True)
     found = collection.query(query_embeddings=[query.tolist()], n_results=top_k)
     # Chroma returns cosine distance, so similarity = 1 - distance
