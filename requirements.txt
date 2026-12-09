@@ -1,0 +1,8 @@
+sentence-transformers
+chromadb
+google-genai
+python-dotenv
+fastapi
+uvicorn
+numpy
+pydantic

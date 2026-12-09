@@ -70,6 +70,7 @@ def ask_llm(question: str, client: genai.Client, hits: list[dict]) -> LLMResult:
             system_instruction=STRUCTURED_PROMPT,
             response_mime_type="application/json",
             response_schema=LLMResult,
+            temperature= 0,
         ),
     )
     return response.parsed
