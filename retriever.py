@@ -3,7 +3,7 @@ from sentence_transformers import SentenceTransformer
 
 from embedder import MODEL_NAME
 
-MIN_SCORE = 0.5  # trial value, tune with your own questions
+MIN_SCORE = 0.5 
 
 # bge models work well when short questions get this instruction (chunks don't)
 QUERY_PREFIX = "Represent this sentence for searching relevant passages: "

@@ -20,9 +20,8 @@ source venv/bin/activate            # Windows PowerShell: .\venv\Scripts\Activat
 # 2. Install dependencies
 pip install -r requirements.txt
 
-# 3. Add your API key
-cp .env.example .env                # Windows: copy .env.example .env
-#    then open .env and put your key after GEMINI_API_KEY=
+# 3. Create a .env file in the project root and add your API key
+#    GEMINI_API_KEY=your-key-here
 
 # 4. Build the search index (reads ./policies, creates ./chroma_db)
 python embedder.py
@@ -48,20 +47,80 @@ If you change a policy file, run `python embedder.py` again. The index is not up
 
 ## How it works
 
+The workflow has two stages. Indexing runs separately and must be repeated after policy
+documents change. The API loads the saved index and models once at startup; each `/ask`
+request then follows the query path below.
+
+```text
+INDEXING (run with `python embedder.py` initially and whenever policies change)
+
+  +------------------+    +----------------------+    +---------------------------+
+  | policies/**/*.md | -> | loader.py            | -> | chunker.py                |
+  | policy documents |    | read and clean text  |    | split by section; keep    |
+  +------------------+    +----------------------+    | heading and source info  |
+                                                       +-------------+-------------+
+                                                                     |
+                                                                     v
+                                                     +---------------------------+
+                                                     | Embed chunks locally with |
+                                                     | BAAI/bge-small-en-v1.5    |
+                                                     +-------------+-------------+
+                                                                     |
+                                                                     v
+                                                     +---------------------------+
+                                                     | Save vectors, text, and   |
+                                                     | metadata in ./chroma_db   |
+                                                     +---------------------------+
+
+SERVING (start with `uvicorn api:app`; loads the saved index and models at startup)
+
+  +----------------------+    +----------------------+    +----------------------+
+  | POST /ask            | -> | Embed question and   | -> | Search saved Chroma  |
+  | validate request    |    | retrieve top chunks  |    | index                |
+  +----------------------+    +----------------------+    +----------+-----------+
+                                                                    |
+                                                                    v
+                                                   +---------------------------+
+                                                   | Any chunk score >= 0.5?  |
+                                                   +-------------+-------------+
+                                                                 |
+                                           +---------------------+---------------------+
+                                           |                                           |
+                                          NO                                          YES
+                                           |                                           |
+                                           v                                           v
+                              +------------------------+             +---------------------------+
+                              | Return refusal         |             | Gemini returns a          |
+                              | answered: false        |             | structured answer and    |
+                              +------------------------+             | sentence citations       |
+                                                                     +-------------+-------------+
+                                                                                   |
+                                                                                   v
+                                                                     +---------------------------+
+                                                                     | Answer supported by valid |
+                                                                     | policy citation(s)?       |
+                                                                     +-------------+-------------+
+                                                                                   |
+                                                   +-------------------------------+----------------+
+                                                   |                                                |
+                                                  NO                                               YES
+                                                   |                                                |
+                                                   v                                                v
+                                      +------------------------+                  +--------------------------+
+                                      | Return refusal         |                  | Build response with      |
+                                      | answered: false        |                  | exact policy text quotes |
+                                      +------------------------+                  +------------+-------------+
+                                                                                                |
+                                                                                                v
+                                                                                  +--------------------------+
+                                                                                  | Return answer and        |
+                                                                                  | verified citations       |
+                                                                                  +--------------------------+
 ```
-INDEXING (python embedder.py, run once and whenever policies change)
 
-  policies/*.md --> loader.py --> chunker.py --> embedder.py --> chroma_db/
-                    clean text    split by       turn each chunk  stored vectors
-                                  section        into a vector    + text + labels
-
-QUERYING (every POST /ask)
-
-  question --> retriever.py ----------> generator.py ----------> api.py
-               embed the question,      Gemini reads the          checks citations,
-               find the 8 closest       chunks and picks the      builds the JSON
-               chunks (score >= 0.5)    supporting sentences      response
-```
+The API also exposes `GET /health` and FastAPI's interactive documentation at `/docs`.
+Invalid requests return `422`; internal or provider failures return `500` with an error
+response rather than being presented as a policy refusal.
 
 | File | Job |
 |---|---|
@@ -201,7 +260,7 @@ Problems found and fixed during development:
   it is never used as a citation.
 - **Scope.** English text, `.md` files only, and a collection of about 10 documents. Chroma and
   the retrieval settings would need revisiting for a much larger collection.
-- **Secrets.** `.env` is listed in `.gitignore`; only `.env.example` is committed.
+- **Secrets.** `.env` is listed in `.gitignore`. Create it locally and never commit your API key.
 
 ## Less common technologies
 

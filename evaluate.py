@@ -19,7 +19,7 @@ TEST_SET = [
     ("Can I put a beer on my expenses at a client dinner?",
      [("05_expense_reimbursement_policy.md", "alcohol is not reimbursable")]),
     ("Do I have to pay back my course fees if I quit?",
-     [("07_learning_and_development_policy.md", "repay 50%")]),
+     [("07_learning_and_development_policy.md", "50%** of the cost")]),
     ("I'm a senior grade. Do I get paid for working extra hours?",
      [("10_working_hours_and_overtime_policy.md", "time off in lieu")]),
     ("Which days must hybrid staff come into the office?",
